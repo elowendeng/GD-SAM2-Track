@@ -7,32 +7,22 @@ A text-prompted video object segmentation and tracking demo built on:
 - **DINOv2** for extracting appearance features used to associate object identities.
 - **SAM 2 Video Predictor** for propagating masks through time.
 
-`tracking_demo.py` does not require a manually annotated first-frame mask. The user provides a video or a directory of frames and an English object description. The script handles text normalization, detection, segmentation, identity association, temporal propagation, result serialization, and visualization.
+`tracking_demo.py` does not require a manually annotated first-frame mask. The user provides a video or a directory of frames and an object description. The script handles text normalization, detection, segmentation, identity association, temporal propagation, result serialization, and visualization.
+
+![Features](imgs/inout.jpg)
 
 ## Features
 
 - Accepts either a video file or a directory of extracted frames.
 - Supports open-vocabulary text prompts such as `person`, `dog`, and `car`.
 - Supports multiple categories in one prompt, such as `--text person,dog`.
-- Automatically converts prompts to the lowercase, period-terminated format expected by Grounding DINO.
 - Generates and propagates pixel-level masks with SAM 2.
 - Associates detections with existing tracks using bounding-box IoU and DINOv2 feature similarity.
-- Updates matched appearance features with exponential moving average (EMA).
-- Filters unstable tracks by mask area, abrupt center-point jumps, and duplicate bounding boxes.
 - Saves full-frame ID masks, JSON metadata, individual object crops, bounding-box text files, and final feature vectors.
 
-## Requirements
-
-- Linux or WSL2
-- Python 3.10
-- An NVIDIA GPU with a driver compatible with CUDA 12.6
-- Anaconda or Miniconda
-- `wget` or `curl`
-- Network access to GitHub, the PyTorch package index, and Hugging Face
-
-The script automatically falls back to CPU when CUDA is unavailable. However, Grounding DINO, SAM 2.1 Large, and DINOv2 are too slow for practical CPU inference. An NVIDIA GPU is strongly recommended.
-
 ## Installation
+
+*Note*: The script automatically falls back to CPU when CUDA is unavailable. However, Grounding DINO, SAM2, and DINOv2 are too slow for practical CPU inference. An NVIDIA GPU is strongly recommended.
 
 Create the environment and install the required packages:
 
@@ -42,12 +32,14 @@ conda activate prompt_track
 
 pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu126
 
-git clone https://github.com/elowendeng/GD_SAM2_Track.git
-cd GD_SAM2_Track
+git clone https://github.com/elowendeng/GD-SAM2-Track.git
+cd GD-SAM2-Track
 pip install -e .
 
 pip install opencv-python transformers supervision
 ```
+
+Follow the instructions [here](https://pytorch.org/get-started/locally/) to install PyTorch and TorchVision dependencies. 
 
 Verify the PyTorch and CUDA installation:
 
@@ -99,11 +91,11 @@ export HF_HOME=/path/to/huggingface_cache
 
 ```bash
 python tracking_demo.py \
-  --input_video_path notebooks/videos/bedroom.mp4 \
+  --input_video_path path/to/video.mp4 \
   --text person
 ```
 
-For video input, frames are extracted at `SAMPLE_FPS`, which defaults to 3 frames per second. The extracted frames are saved to:
+For video input, frames are extracted at `SAMPLE_FPS`, which defaults to **3** frames per second. The extracted frames are saved to:
 
 ```text
 ./outputs/frames
@@ -132,15 +124,7 @@ The frame directory must follow these rules:
 - Frames are sorted by their numeric index.
 - The directory must contain at least one valid frame.
 
-The repository includes a ready-to-use frame sequence:
-
-```bash
-python tracking_demo.py \
-  --input_frames_path notebooks/videos/bedroom \
-  --text person
-```
-
-`--input_video_path` and `--input_frames_path` are mutually exclusive. Exactly one of them must be provided.
+*Note*: `--input_video_path` and `--input_frames_path` are mutually exclusive. Exactly one of them must be provided.
 
 ## Text Prompts
 
@@ -168,12 +152,6 @@ The normalized prompt is:
 person. dog.
 ```
 
-Chinese commas are also accepted:
-
-```text
-person，dog  ->  person. dog.
-```
-
 Quote category names that contain spaces:
 
 ```bash
@@ -194,8 +172,8 @@ Use short and explicit English category names when possible. Abstract or highly 
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
-| `--input_video_path` | One of the two input options | None | Input video path; frames are extracted before tracking |
-| `--input_frames_path` | One of the two input options | None | Directory of pre-extracted frames |
+| `--input_video_path` | Yes | None | Input video path; frames are extracted before tracking |
+| `--input_frames_path` | Yes | None | Directory of pre-extracted frames |
 | `--text` | No | `person` | Text prompt; multiple categories may be separated by commas |
 
 Show the complete help message:
@@ -287,25 +265,6 @@ The tracker is not a conventional per-frame detector, nor is it a SAM 2 session 
 4. SAM 2 Video Predictor propagates masks between neighboring detection keyframes.
 5. Area, center-jump, and duplicate-box checks suppress unreliable tracks between detections.
 
-```mermaid
-flowchart TD
-    A[Video or frame directory] --> B[Extract frames and sort numeric names]
-    B --> C[Load Grounding DINO, SAM 2, and DINOv2]
-    C --> D[Select keyframe start_frame_idx]
-    D --> E[Restore SAM 2 state from previous global masks]
-    E --> F[Run Grounding DINO text detection]
-    F --> G[Apply NMS]
-    G --> H[Generate masks with SAM 2 Image Predictor]
-    H --> I[Extract DINOv2 appearance features]
-    I --> J[Associate detections and tracks by IoU and cosine similarity]
-    J --> K[Update IDs, add new IDs, and filter unreliable tracks]
-    K --> L[Propagate masks with SAM 2 Video Predictor]
-    L --> M[Save masks, JSON, object crops, and visualizations]
-    M --> N{Are more frames available?}
-    N -->|Yes| D
-    N -->|No| O[Finish]
-```
-
 ## Detailed Tracking Pipeline
 
 ### 1. Input Preparation
@@ -341,7 +300,7 @@ for start_frame_idx in range(0, len(frame_names), DETECTION_STEP):
     ...
 ```
 
-With the default `DETECTION_STEP = 6`, detection and image segmentation run every 6 frame indices. SAM 2 Video Predictor handles mask propagation between those keyframes.
+With the default `DETECTION_STEP = 6`, detection and image segmentation run every **6** frame indices. SAM 2 Video Predictor handles mask propagation between those keyframes.
 
 ### 4. Restoring Tracks at the Current Keyframe
 
@@ -583,73 +542,6 @@ SAM2_CHECKPOINT = "./checkpoints/sam2.1_hiera_small.pt"
 MODEL_CONFIG = "configs/sam2.1/sam2.1_hiera_s.yaml"
 ```
 
-## Troubleshooting
-
-### `torch.cuda.is_available()` Returns `False`
-
-Check the NVIDIA driver and the CUDA version reported by PyTorch:
-
-```bash
-nvidia-smi
-python -c "import torch; print(torch.version.cuda); print(torch.cuda.is_available())"
-```
-
-Confirm that PyTorch was installed from the cu126 index.
-
-### Checkpoint Not Found
-
-Check the file:
-
-```bash
-ls -lh checkpoints/sam2.1_hiera_large.pt
-```
-
-If it is missing:
-
-```bash
-cd checkpoints && ./download_ckpts.sh && cd ..
-```
-
-### Hugging Face Download Failure
-
-Confirm that Hugging Face is reachable, or configure a cache directory:
-
-```bash
-export HF_HOME=/path/to/huggingface_cache
-```
-
-### `Frame filenames ... must use numeric stems`
-
-Input frames must use numeric filenames:
-
-```text
-00001.jpg
-00002.jpg
-00003.jpg
-```
-
-The following names are not accepted:
-
-```text
-frame_00001.jpg
-image-a.jpg
-```
-
-### Previous Results Disappear
-
-The script force-rebuilds `OUTPUT_DIR` when it starts. Copy `outputs/tracks` before running again, or change:
-
-```python
-OUTPUT_DIR = "./outputs/tracks"
-```
-
-### CUDA Out of Memory
-
-- Use `sam2.1_hiera_small.pt` or `sam2.1_hiera_tiny.pt`.
-- Process a shorter video.
-- Reduce the input resolution.
-- Stop other GPU applications before running the tracker.
-
 ## Project Structure
 
 ```text
@@ -686,6 +578,7 @@ This project uses or builds on the following open-source projects and research:
 
 - [SAM 2](https://github.com/facebookresearch/sam2)
 - [Grounding DINO](https://github.com/IDEA-Research/GroundingDINO)
+- [Grounded SAM 2](https://github.com/IDEA-Research/Grounded-SAM-2)
 - [DINOv2](https://github.com/facebookresearch/dinov2)
 - [Transformers](https://github.com/huggingface/transformers)
 - [Supervision](https://github.com/roboflow/supervision)
