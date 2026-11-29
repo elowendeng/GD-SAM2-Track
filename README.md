@@ -265,8 +265,6 @@ The tracker is not a conventional per-frame detector, nor is it a SAM 2 session 
 4. SAM 2 Video Predictor propagates masks between neighboring detection keyframes.
 5. Area, center-jump, and duplicate-box checks suppress unreliable tracks between detections.
 
-![Features](imgs/method.jpg)
-
 ## Detailed Tracking Pipeline
 
 ### 1. Input Preparation
